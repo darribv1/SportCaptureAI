@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<title>{% if mode == 'register' %}Регистрация{% else %}Вход{% endif %} — Sport Capture AI</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
+</head><body><main class="auth-shell">
+  <div class="brand-mark">SC</div><p class="eyebrow">SPORT PHOTOGRAPHY PLATFORM</p>
+  {% if mode == 'register' %}
+    <h1>Создать аккаунт</h1><p class="subtitle">Твоя личная галерея. Фотографии и аналитика будут доступны только в твоём аккаунте.</p>
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Логин<input name="username" minlength="3" maxlength="30" autocomplete="username" required value="{{ request.form.get('username','') }}"></label>
+      <label>Email<input type="email" name="email" maxlength="254" autocomplete="email" required value="{{ request.form.get('email','') }}"></label>
+      <label>Пароль<input type="password" name="password" minlength="10" maxlength="128" autocomplete="new-password" required><small>Минимум 10 символов.</small></label>
+      <label>Повтори пароль<input type="password" name="confirm_password" minlength="10" maxlength="128" autocomplete="new-password" required></label>
+      <button type="submit">Зарегистрироваться</button>
+    </form><p class="switch">Уже есть аккаунт? <a href="{{ url_for('login') }}">Войти</a></p>
+  {% else %}
+    <h1>С возвращением</h1><p class="subtitle">Войди, чтобы открыть свою галерею Sport Capture AI.</p>
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Логин или email<input name="login" autocomplete="username" required autofocus value="{{ request.form.get('login','') }}"></label>
+      <label>Пароль<input type="password" name="password" autocomplete="current-password" required></label>
+      <label class="remember"><input type="checkbox" name="remember" value="1"> Запомнить меня на этом устройстве</label>
+      <button type="submit">Войти</button>
+    </form><p class="switch">Нет аккаунта? <a href="{{ url_for('register') }}">Зарегистрироваться</a></p>
+  {% endif %}
+  {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="messages">{% for category,message in messages %}<p class="{{ category }}">{{ message }}</p>{% endfor %}</div>{% endif %}{% endwith %}
+  <p class="privacy-note">Не используй пароль от почты или банковских сервисов.</p>
+</main></body></html>

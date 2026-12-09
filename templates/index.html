@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101722">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Sport Capture AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar">
+        <a class="brand" href="/">
+            <span class="brand-mark">SC</span>
+            <span><strong>SPORT CAPTURE</strong><small>AI PHOTO SYSTEM</small></span>
+        </a>
+        <nav class="side-nav" aria-label="Основная навигация">
+            <button class="nav-link active" data-view="dashboard"><span>⌂</span> Главная</button>
+            <button class="nav-link" data-view="gallery"><span>▦</span> Галерея</button>
+            <button class="nav-link" data-view="analytics"><span>▥</span> Аналитика</button>
+        </nav>
+        <div class="sidebar-bottom">
+            <span class="status-dot"></span>
+            <span>Локальная система</span>
+            <small>Подключение к серверу</small>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <div>
+                <p class="eyebrow">SPORT PHOTOGRAPHY PLATFORM</p>
+                <h1 id="pageTitle">Панель управления</h1>
+            </div>
+            <div class="topbar-right">
+                <span class="live-pill"><i></i> Система готова</span>
+                <span class="date-label" id="todayLabel"></span>
+                <span class="date-label">{{ current_user.username }}</span>
+                <form method="post" action="{{ url_for('logout') }}" style="display:inline;margin:0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-ghost" type="submit">Выйти</button></form>
+            </div>
+        </header>
+
+        <section class="view active" id="dashboardView">
+            <div class="welcome-row">
+                <div>
+                    <h2>Автоматическая съёмка</h2>
+                    <p>Камера фиксирует движение, а система анализирует каждый сохранённый кадр.</p>
+                </div>
+                <span class="mode-label">LIVE CAPTURE</span>
+            </div>
+
+            <div class="stats-grid">
+                <article class="stat-card"><span>Всего фотографий</span><strong id="statTotal">—</strong><small>Сохранено в базе</small></article>
+                <article class="stat-card"><span>Избранное</span><strong id="statFavorites">—</strong><small>Отмечено вручную</small></article>
+                <article class="stat-card"><span>Кандидаты в лучшие</span><strong id="statRecommended">—</strong><small>По текущему алгоритму</small></article>
+                <article class="stat-card"><span>Средняя оценка</span><strong id="statAverage">—</strong><small>Из 100 баллов</small></article>
+            </div>
+
+            <div class="dashboard-grid">
+                <section class="panel camera-panel">
+                    <div class="panel-heading">
+                        <div><p class="eyebrow">CAMERA</p><h3>Предпросмотр</h3></div>
+                        <span class="camera-state" id="cameraState">Остановлена</span>
+                    </div>
+                    <div class="video-wrap">
+                        <video id="video" autoplay playsinline muted></video>
+                        <div class="video-placeholder" id="videoPlaceholder">
+                            <span class="camera-icon">◉</span>
+                            <strong>Камера не запущена</strong>
+                            <small>Нажми «Запустить камеру», чтобы начать съёмку</small>
+                        </div>
+                    </div>
+                    <canvas id="canvas" width="64" height="48" hidden></canvas>
+                    <div class="capture-mode-row">
+                        <label for="captureMode">Режим съёмки</label>
+                        <select id="captureMode">
+                            <option value="motion">По движению</option>
+                            <option value="timer">По таймеру</option>
+                        </select>
+                        <label for="captureInterval">Интервал</label>
+                        <select id="captureInterval">
+                            <option value="1">1 секунда</option>
+                            <option value="2">2 секунды</option>
+                            <option value="3" selected>3 секунды</option>
+                            <option value="5">5 секунд</option>
+                            <option value="10">10 секунд</option>
+                        </select>
+                    </div>
+                    <div class="camera-controls">
+                        <button class="button button-primary" id="startBtn">▶ Запустить камеру</button>
+                        <button class="button button-secondary" id="stopBtn" disabled>Остановить</button>
+                        <button class="button button-ghost" id="switchBtn" disabled>⇄ Переключить</button>
+                    </div>
+                    <div class="capture-info">
+                        <div><span class="info-label">Движение</span><strong id="motion">Не обнаружено</strong></div>
+                        <div><span class="info-label">Время работы</span><strong id="runtime">0 сек</strong></div>
+                        <div><span class="info-label">Последнее движение</span><strong id="lastMotion">—</strong></div>
+                    </div>
+                    <div class="sensitivity-row">
+                        <label for="sensitivity">Чувствительность обнаружения</label>
+                        <strong id="sensValue">500000</strong>
+                    </div>
+                    <input type="range" id="sensitivity" min="100000" max="2000000" step="50000" value="500000">
+                    <p class="hint">Меньшее значение — система реагирует на более слабые изменения изображения.</p>
+                    <p class="camera-status" id="status">Статус: ожидание запуска</p>
+                </section>
+
+                <section class="panel latest-panel">
+                    <div class="panel-heading">
+                        <div><p class="eyebrow">LATEST FRAME</p><h3>Последний снимок</h3></div>
+                        <span class="photo-counter" id="counter">0 снимков</span>
+                    </div>
+                    <div class="snapshot-wrap">
+                        <img id="snapshot" alt="Последний сохранённый снимок" hidden>
+                        <div class="empty-state" id="snapshotEmpty"><span>▧</span><strong>Пока нет снимков</strong><small>Снимки появятся здесь после обнаружения движения.</small></div>
+                    </div>
+                    <div id="latestAnalysis" class="latest-analysis">Результат анализа появится после первой фотографии.</div>
+                </section>
+            </div>
+
+            <section class="panel recent-panel">
+                <div class="panel-heading">
+                    <div><p class="eyebrow">RECENT PHOTOS</p><h3>Последние фотографии</h3></div>
+                    <button class="text-button" data-open-view="gallery">Открыть галерею →</button>
+                </div>
+                <div class="photo-grid compact-grid" id="recentGallery">
+                    <div class="empty-inline">Загружаем фотографии…</div>
+                </div>
+            </section>
+        </section>
+
+        <section class="view" id="galleryView">
+            <div class="section-intro">
+                <div><h2>Галерея фотографий</h2><p>Все сохранённые снимки и результаты их анализа.</p></div>
+                <button class="button button-secondary" id="refreshGalleryBtn">↻ Обновить</button>
+            </div>
+            <div class="bulk-toolbar">
+                <label class="select-all-label"><input type="checkbox" id="selectAllPhotos"> Выбрать все на странице</label>
+                <span id="selectedCount">Выбрано: 0</span>
+                <div class="bulk-actions">
+                    <button class="button button-secondary" id="downloadSelectedBtn" disabled>↓ Скачать выбранные</button>
+                    <button class="button button-danger" id="deleteSelectedBtn" disabled>Удалить выбранные</button>
+                </div>
+            </div>
+            <div class="gallery-toolbar">
+                <div class="filter-group" id="categoryFilters">
+                    <button class="filter-button active" data-category="all">Все</button>
+                    <button class="filter-button" data-category="favorites">Избранное</button>
+                    <button class="filter-button" data-category="recommended">Лучшие кандидаты</button>
+                    <button class="filter-button" data-category="review">На проверку</button>
+                </div>
+                <select id="sortSelect" aria-label="Сортировка фотографий">
+                    <option value="recent">Сначала новые</option>
+                    <option value="best">Сначала лучшие</option>
+                </select>
+            </div>
+            <div class="photo-grid" id="gallery">
+                <div class="empty-inline">Загружаем фотографии…</div>
+            </div>
+            <p class="gallery-count" id="galleryCount"></p>
+        </section>
+
+        <section class="view" id="analyticsView">
+            <div class="section-intro"><div><h2>Аналитика</h2><p>Сводная информация по обработанным фотографиям.</p></div></div>
+            <div class="stats-grid analytics-stats">
+                <article class="stat-card"><span>Всего фотографий</span><strong id="analyticsTotal">—</strong></article>
+                <article class="stat-card"><span>Избранное</span><strong id="analyticsFavorites">—</strong></article>
+                <article class="stat-card"><span>Кандидаты в лучшие</span><strong id="analyticsRecommended">—</strong></article>
+                <article class="stat-card"><span>Средняя оценка</span><strong id="analyticsAverage">—</strong></article>
+            </div>
+            <section class="panel analytics-note">
+                <p class="eyebrow">HOW IT WORKS</p>
+                <h3>Как формируется оценка</h3>
+                <p>Система объединяет техническую оценку фотографии, распознавание спортсмена и оценку кадрирования. Итоговая оценка является результатом текущей эвристической модели и требует дальнейшей проверки на реальных спортивных снимках.</p>
+                <div class="score-legend">
+                    <div><span class="legend-dot green"></span><strong>Кандидат в лучшие</strong><small>Высокая оценка по текущим критериям</small></div>
+                    <div><span class="legend-dot yellow"></span><strong>Требует проверки</strong><small>Алгоритм не может принять уверенное решение</small></div>
+                    <div><span class="legend-dot gray"></span><strong>Не рекомендовано</strong><small>Низкая оценка по текущим критериям</small></div>
+                </div>
+            </section>
+        </section>
+    </main>
+</div>
+
+<div class="modal" id="photoModal" aria-hidden="true">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <button class="modal-close" id="closeModalBtn" aria-label="Закрыть">×</button>
+        <div class="modal-image-wrap"><img id="modalImage" alt="Выбранная фотография"></div>
+        <div class="modal-details">
+            <p class="eyebrow">PHOTO ANALYSIS</p>
+            <h2 id="modalTitle">Фотография</h2>
+            <div class="modal-score" id="modalScore">—</div>
+            <div class="detail-grid" id="modalMetrics"></div>
+            <h3>Результат анализа</h3>
+            <p id="modalRecommendation"></p>
+            <ul id="modalReasons"></ul>
+            <button class="button button-secondary" id="modalFavoriteBtn">☆ В избранное</button>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

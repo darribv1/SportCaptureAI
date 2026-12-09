@@ -1,0 +1,17 @@
+venv/
+__pycache__/
+*.py[cod]
+*.db
+*.sqlite
+*.sqlite3
+.env
+All_Photos/
+Favorites/
+Analysis/
+.idea/
+.pytest_cache/
+*.zip
+
+check_database.py
+check_missing.py
+test*.py
