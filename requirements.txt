@@ -7,3 +7,4 @@ mediapipe==0.10.21
 Pillow==11.1.0
 protobuf==4.25.3
 psycopg[binary]==3.2.6
+gunicorn
