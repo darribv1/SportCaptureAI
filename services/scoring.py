@@ -91,9 +91,9 @@ def calculate_final_score(technical_result, pose_result):
         reasons.append("Некоторые части тела находятся близко к краю фотографии.")
     reasons.extend(composition_notes)
 
-    if crop_risk == "high":
+    if crop_risk in {"high", "medium"}:
         recommendation = "manual_review"
-        recommendation_text = "Есть риск обрезки спортсмена. Проверь кадр вручную."
+        recommendation_text = "Есть риск обрезки или тесного кадрирования. Проверь кадр вручную."
     elif final_score >= 84:
         recommendation = "favorite_candidate"
         recommendation_text = "Сильный кандидат: хорошее техническое качество, видимость спортсмена и композиция."
