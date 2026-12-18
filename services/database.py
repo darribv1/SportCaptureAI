@@ -64,6 +64,7 @@ def initialize_database():
             final_score DOUBLE PRECISION, technical_score DOUBLE PRECISION, athlete_score DOUBLE PRECISION,
             framing_score DOUBLE PRECISION, crop_risk TEXT, recommendation TEXT, recommendation_text TEXT,
             reasons TEXT, is_favorite INTEGER NOT NULL DEFAULT 0)""",
+        "ALTER TABLE photo_analysis ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES users(id) ON DELETE CASCADE",
         "CREATE INDEX IF NOT EXISTS idx_photos_user_date ON photo_analysis(user_id, analyzed_at)",
         "CREATE INDEX IF NOT EXISTS idx_photos_user_name ON photo_analysis(user_id, file_name)"
         ]
