@@ -1,5 +1,5 @@
 import os, base64, binascii, logging, io, zipfile, re
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from flask import Flask, render_template, request, jsonify, send_file, redirect, url_for, flash, abort
@@ -24,9 +24,10 @@ app.config.update(
     MAX_CONTENT_LENGTH=15 * 1024 * 1024,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "0") == "1",
+    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "1" if os.environ.get("RENDER") else "0") == "1",
     REMEMBER_COOKIE_HTTPONLY=True,
-    REMEMBER_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "0") == "1",
+    REMEMBER_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "1" if os.environ.get("RENDER") else "0") == "1",
+    REMEMBER_COOKIE_DURATION=timedelta(days=30),
 )
 csrf = CSRFProtect(app)
 login_manager = LoginManager(app)
