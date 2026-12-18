@@ -290,6 +290,8 @@ function bindGalleryControls() {
     $("closeModalBtn").addEventListener("click", closePhotoModal);
     document.querySelectorAll("[data-close-modal]").forEach(el => el.addEventListener("click", closePhotoModal));
     $("modalFavoriteBtn").addEventListener("click", toggleModalFavorite);
+    $("enhancePhotoBtn").addEventListener("click", enhanceSelectedPhoto);
+    $("showOriginalBtn").addEventListener("click", showOriginalPhoto);
     document.addEventListener("keydown", event => {
         if (event.key === "Escape") closePhotoModal();
     });
@@ -551,11 +553,15 @@ async function openPhoto(filename) {
         selectedPhoto = data.photo;
         $("modalTitle").textContent = filename;
         $("modalImage").src = selectedPhoto.photo_url;
+        $("showOriginalBtn").hidden = true;
+        $("downloadEnhancedBtn").hidden = true;
+        $("enhanceStatus").textContent = "Оригинал всегда сохраняется без изменений.";
         $("modalScore").textContent = selectedPhoto.final_score == null
             ? "Оценка не определена"
             : `${Number(selectedPhoto.final_score).toFixed(1)} / 100`;
         $("modalRecommendation").textContent = selectedPhoto.recommendation_text || "Рекомендация отсутствует.";
         $("modalFavoriteBtn").textContent = selectedPhoto.is_favorite ? "★ В избранном" : "☆ В избранное";
+        buildPhotoReport(selectedPhoto);
 
         const metrics = [
             ["Техническое качество", selectedPhoto.technical_score],
@@ -587,6 +593,51 @@ async function openPhoto(filename) {
     } catch (error) {
         alert(`Не удалось открыть фотографию: ${error.message}`);
     }
+}
+
+function buildPhotoReport(photo) {
+    const report = $("photoReport"); report.innerHTML = "";
+    const addSection = (title, items) => {
+        const section = document.createElement("section"); section.className = "report-section";
+        const heading = document.createElement("h4"); heading.textContent = title; section.appendChild(heading);
+        const list = document.createElement("ul");
+        items.forEach(text => { const li = document.createElement("li"); li.textContent = text; list.appendChild(li); });
+        section.appendChild(list); report.appendChild(section);
+    };
+    const good = [], improve = [];
+    const checks = [
+        ["sharpness_score",75,"Хорошая выраженность деталей: основные контуры читаются.","Резкость можно улучшить: проверь фокус и смаз движения."],
+        ["exposure_score",75,"Освещённость в целом сбалансирована.","Экспозиция неидеальна: детали могут теряться в тенях или светах."],
+        ["contrast_score",75,"Контраст помогает отделить объект от окружения.","Контраст выглядит слабым или чрезмерным."],
+        ["framing_score",75,"Расположение спортсмена и границы кадра выглядят удачно.","Попробуй оставить больше пространства вокруг спортсмена и проверить края кадра."]
+    ];
+    checks.forEach(item => { const value=Number(photo[item[0]]); if(Number.isFinite(value)) (value>=item[1]?good:improve).push(value>=item[1]?item[2]:item[3]); });
+    if(photo.pose_detected) good.push("Спортсмен обнаружен системой, поза распознана.");
+    else improve.push("Спортсмен не распознан: автоматическая оценка позы недоступна.");
+    if(photo.crop_risk==="high") improve.push("Высокий риск обрезки частей тела границами снимка.");
+    else if(photo.crop_risk==="medium") improve.push("Некоторые части фигуры находятся близко к краю кадра.");
+    if(!good.length) good.push("Пока недостаточно данных для уверенной положительной оценки.");
+    if(!improve.length) improve.push("По доступным автоматическим метрикам критичных проблем не обнаружено.");
+    addSection("Что получилось хорошо",good); addSection("Что можно улучшить",improve);
+    const note=document.createElement("p"); note.className="report-disclaimer";
+    note.textContent="Отчёт сформирован по измеримым признакам изображения и распознаванию позы. Это не нейросетевая эстетическая оценка и не заключение профессионального фотографа.";
+    report.appendChild(note);
+}
+async function enhanceSelectedPhoto() {
+    if(!selectedPhoto) return;
+    const button=$("enhancePhotoBtn"); button.disabled=true; button.textContent="Обрабатываем…";
+    $("enhanceStatus").textContent="Корректируем свет, локальный контраст и резкость…";
+    try {
+        const result=await fetchJson("/api/photos/"+encodeURIComponent(selectedPhoto.file_name)+"/enhance",{method:"POST"});
+        $("modalImage").src=result.enhanced_url+"?t="+Date.now();
+        $("showOriginalBtn").hidden=false; $("downloadEnhancedBtn").href=result.download_url; $("downloadEnhancedBtn").hidden=false;
+        $("enhanceStatus").textContent="Готово! Это обработанная копия; исходная фотография не изменена.";
+    } catch(error) { $("enhanceStatus").textContent="Не удалось улучшить фото: "+error.message; }
+    finally { button.disabled=false; button.textContent="✦ Улучшить фото"; }
+}
+function showOriginalPhoto() {
+    if(!selectedPhoto) return;
+    $("modalImage").src=selectedPhoto.photo_url; $("enhanceStatus").textContent="Показан оригинал.";
 }
 
 function closePhotoModal() {
