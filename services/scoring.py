@@ -1,181 +1,112 @@
+def _clamp(value, low=0.0, high=100.0):
+    return max(low, min(high, float(value)))
+
+
+def _composition_score(pose_result):
+    """
+    Эвристическая оценка композиции по рамке спортсмена.
+    Проверяет масштаб фигуры и расположение относительно центра/третей.
+    Не пытается угадывать направление движения или художественный замысел.
+    """
+    bbox = pose_result.get("body_bbox") or pose_result.get("expanded_bbox")
+    if not bbox:
+        return None, []
+
+    width = max(0.0, float(bbox.get("x_max", 0)) - float(bbox.get("x_min", 0)))
+    height = max(0.0, float(bbox.get("y_max", 0)) - float(bbox.get("y_min", 0)))
+    area = width * height
+    center_x = (float(bbox.get("x_min", 0)) + float(bbox.get("x_max", 0))) / 2
+    center_y = (float(bbox.get("y_min", 0)) + float(bbox.get("y_max", 0))) / 2
+
+    # Слишком маленький объект теряется в кадре, слишком крупный может выглядеть тесно.
+    if area < 0.035:
+        scale_score = 48 + area / 0.035 * 35
+    elif area <= 0.48:
+        scale_score = 88 + 12 * (1 - abs(area - 0.22) / 0.26)
+    else:
+        scale_score = max(35, 88 - (area - 0.48) * 110)
+
+    # Центр и вертикальные линии третей — устойчивые композиционные ориентиры.
+    horizontal_distance = min(abs(center_x - 0.5), abs(center_x - 1 / 3), abs(center_x - 2 / 3))
+    vertical_distance = abs(center_y - 0.5)
+    position_score = 100 - min(45, horizontal_distance * 120) - min(20, vertical_distance * 35)
+    score = round(_clamp(scale_score * 0.55 + position_score * 0.45), 2)
+
+    notes = []
+    if area < 0.035:
+        notes.append("Спортсмен занимает мало места в кадре и может теряться на фоне.")
+    elif area > 0.62:
+        notes.append("Кадр очень плотный: вокруг спортсмена почти нет свободного пространства.")
+    if horizontal_distance > 0.22:
+        notes.append("Расположение спортсмена выглядит композиционно несбалансированным.")
+    return score, notes
+
 
 def calculate_final_score(technical_result, pose_result):
     """
-    Объединяет результаты технического анализа и распознавания позы.
-
-    Возвращает итоговый рейтинг фотографии,
-    рекомендацию и объяснение результата.
+    Объединяет техническое качество, видимость спортсмена,
+    кадрирование и базовую композицию. Это объяснимая эвристическая
+    модель, а не обученная нейросеть художественного вкуса.
     """
+    if not technical_result or "technical_score" not in technical_result:
+        raise ValueError("Отсутствует техническая оценка фотографии.")
 
-    # Проверяем наличие результатов технического анализа.
-    if not technical_result:
-        raise ValueError(
-            "Отсутствуют результаты технического анализа."
-        )
-
-    required_technical_fields = [
-        "technical_score"
-    ]
-
-    for field in required_technical_fields:
-        if field not in technical_result:
-            raise ValueError(
-                f"В техническом анализе отсутствует поле: {field}"
-            )
-
-    technical_score = float(
-        technical_result["technical_score"]
-    )
-
-    if not 0 <= technical_score <= 100:
-        raise ValueError(
-            "Техническая оценка должна находиться от 0 до 100."
-        )
-
-    # Если спортсмен не обнаружен, не делаем автоматический вывод
-    # о качестве спортивного кадра.
+    technical_score = _clamp(technical_result["technical_score"])
     if not pose_result or not pose_result.get("pose_detected", False):
         return {
             "final_score": None,
             "technical_score": round(technical_score, 2),
             "athlete_score": None,
             "framing_score": None,
+            "crop_risk": "unknown",
             "recommendation": "manual_review",
-            "recommendation_text": (
-                "Спортсмен не распознан. "
-                "Фотография требует ручной проверки."
-            ),
-            "reasons": [
-                "Не удалось определить позу спортсмена."
-            ]
+            "recommendation_text": "Спортсмен не распознан. Кадр требует ручной проверки.",
+            "reasons": ["Не удалось определить позу спортсмена — композицию спортивного кадра оценить надёжно нельзя."]
         }
 
-    # Проверяем необходимые показатели распознавания.
-    required_pose_fields = [
-        "landmark_visibility",
-        "core_visibility",
-        "framing_score",
-        "crop_risk"
-    ]
+    landmark_visibility = _clamp(pose_result.get("landmark_visibility", 0))
+    core_visibility = _clamp(pose_result.get("core_visibility", 0))
+    raw_framing = _clamp(pose_result.get("framing_score", 0))
+    crop_risk = pose_result.get("crop_risk", "unknown")
+    edge_flags = pose_result.get("edge_flags", [])
 
-    for field in required_pose_fields:
-        if field not in pose_result:
-            raise ValueError(
-                f"В анализе позы отсутствует поле: {field}"
-            )
+    athlete_score = round(landmark_visibility * 0.4 + core_visibility * 0.6, 2)
+    composition_score, composition_notes = _composition_score(pose_result)
+    framing_score = raw_framing if composition_score is None else round(raw_framing * 0.7 + composition_score * 0.3, 2)
 
-    landmark_visibility = float(
-        pose_result["landmark_visibility"]
-    )
-
-    core_visibility = float(
-        pose_result["core_visibility"]
-    )
-
-    framing_score = float(
-        pose_result["framing_score"]
-    )
-
-    for field_name, value in [
-        ("Видимость ключевых точек", landmark_visibility),
-        ("Видимость основных суставов", core_visibility),
-        ("Оценка кадрирования", framing_score)
-    ]:
-        if not 0 <= value <= 100:
-            raise ValueError(
-                f"{field_name} должна находиться от 0 до 100."
-            )
-
-    # Оценка видимости спортсмена.
-    athlete_score = (
-        landmark_visibility * 0.4
-        + core_visibility * 0.6
-    )
-
-    athlete_score = round(athlete_score, 2)
-
-    # Итоговая оценка фотографии.
-    final_score = (
-        technical_score * 0.55
-        + athlete_score * 0.20
-        + framing_score * 0.25
-    )
-
-    final_score = round(final_score, 2)
-
-    # Формируем объяснение результата.
+    # Баланс смещён в сторону визуального качества и кадрирования,
+    # а не только факта обнаружения человека.
+    final_score = round(technical_score * 0.45 + athlete_score * 0.20 + framing_score * 0.35, 2)
     reasons = []
 
     if technical_score < 65:
-        reasons.append(
-            "Низкое техническое качество фотографии."
-        )
-
+        reasons.append("Техническое качество снижено: проверь резкость, свет и контраст.")
     if athlete_score < 65:
-        reasons.append(
-            "Недостаточная видимость частей тела спортсмена."
-        )
-
-    if framing_score < 65:
-        reasons.append(
-            "Неудачное кадрирование."
-        )
-
-
-
-    crop_risk = pose_result["crop_risk"]
-    edge_flags = pose_result.get("edge_flags", [])
-
-    # Формируем объяснение результата с учётом риска обрезки.
+        reasons.append("Спортсмен виден недостаточно чётко: часть ключевых точек тела потеряна.")
+    if raw_framing < 65:
+        reasons.append("Кадрирование требует внимания: важные части тела близко к границам кадра.")
     if crop_risk == "high":
-        reasons.append(
-            "Высокий риск обрезки спортсмена границами кадра."
-        )
+        reasons.append("Высокий риск обрезки спортсмена границами фотографии.")
     elif crop_risk == "medium" or edge_flags:
-        reasons.append(
-            "Часть тела находится слишком близко к границе фотографии."
-        )
+        reasons.append("Некоторые части тела находятся близко к краю фотографии.")
+    reasons.extend(composition_notes)
 
-    # Определяем рекомендацию.
     if crop_risk == "high":
         recommendation = "manual_review"
-        recommendation_text = (
-            "Обнаружены проблемы с границами кадра. "
-            "Требуется ручная проверка."
-        )
-
-    elif crop_risk == "medium" or edge_flags:
-        recommendation = "manual_review"
-        recommendation_text = (
-            "Часть тела находится слишком близко "
-            "к границе фотографии. Требуется проверка."
-        )
-
-    elif final_score >= 80:
+        recommendation_text = "Есть риск обрезки спортсмена. Проверь кадр вручную."
+    elif final_score >= 84:
         recommendation = "favorite_candidate"
-        recommendation_text = (
-            "Фотография подходит для избранного."
-        )
-
-    elif final_score >= 65:
+        recommendation_text = "Сильный кандидат: хорошее техническое качество, видимость спортсмена и композиция."
+    elif final_score >= 66:
         recommendation = "manual_review"
-        recommendation_text = (
-            "Фотография требует дополнительной проверки."
-        )
-
+        recommendation_text = "Неплохой кадр, но стоит проверить его вручную."
     else:
         recommendation = "not_recommended"
-        recommendation_text = (
-            "Фотография не рекомендуется для избранного."
-        )
+        recommendation_text = "Кадр уступает другим по текущим критериям отбора."
 
-    # Если проблем не обнаружено, добавляем общее пояснение.
     if not reasons:
-        reasons.append(
-            "Существенных проблем по проверенным показателям не обнаружено."
-        )
+        reasons.append("По проверенным критериям существенных недостатков не обнаружено.")
 
-    # Возвращаем результаты анализа.
     return {
         "final_score": final_score,
         "technical_score": round(technical_score, 2),
