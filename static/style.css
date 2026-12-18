@@ -160,3 +160,15 @@ body{
   .stat-card strong{font-size:26px}
   .panel{padding:15px}
 }
+
+/* Detailed photo report and non-destructive enhancement */
+.photo-report{display:grid;gap:10px;margin:18px 0}
+.report-section{background:#15232d;border:1px solid rgba(184,243,107,.13);border-radius:12px;padding:13px 15px}
+.report-section h4{margin:0 0 8px;color:#dff6c8;font-size:12px}
+.report-section ul{margin:0;padding-left:17px}
+.report-section li{margin:5px 0;color:#b4c2ca;font-size:11px;line-height:1.55}
+.report-disclaimer,.enhance-status{font-size:10px;color:#8799a4;line-height:1.55}
+.enhance-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.enhance-tools [hidden]{display:none}
+.enhance-status{width:100%;margin:0}
+@media(max-width:720px){.enhance-tools .button{flex:1;text-align:center}}
