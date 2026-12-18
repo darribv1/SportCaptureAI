@@ -83,6 +83,11 @@ async function startCamera() {
     });
     video.srcObject = stream;
     await video.play();
+    // Use the camera's native aspect ratio so portrait previews are not cropped.
+    const videoWrap = video.closest(".video-wrap");
+    if (videoWrap && video.videoWidth && video.videoHeight) {
+        videoWrap.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
+    }
     $("videoPlaceholder").hidden = true;
     $("cameraState").textContent = "Активна";
     $("cameraState").classList.add("active");
@@ -138,6 +143,8 @@ function stopCapture() {
     runtimeInterval = null;
     previousFrame = null;
     video.srcObject = null;
+    const videoWrap = video.closest(".video-wrap");
+    if (videoWrap) videoWrap.style.aspectRatio = "";
     $("videoPlaceholder").hidden = false;
     $("cameraState").textContent = "Остановлена";
     $("cameraState").classList.remove("active");
