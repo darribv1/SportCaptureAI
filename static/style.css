@@ -172,3 +172,9 @@ body{
 .enhance-tools [hidden]{display:none}
 .enhance-status{width:100%;margin:0}
 @media(max-width:720px){.enhance-tools .button{flex:1;text-align:center}}
+
+/* Front and rear camera previews must use the same natural, unmirrored orientation. */
+.video-wrap video{
+    transform:none !important;
+    -webkit-transform:none !important;
+}
