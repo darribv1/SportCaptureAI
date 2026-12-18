@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#101722">
+    <meta name="theme-color" content="#080d13">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Sport Capture AI</title>
+    <title>SportCaptureAI — Intelligent Sports Photography</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
@@ -30,7 +30,7 @@
     <main class="main-content">
         <header class="topbar">
             <div>
-                <p class="eyebrow">SPORT PHOTOGRAPHY PLATFORM</p>
+                <p class="eyebrow">INTELLIGENT SPORTS PHOTOGRAPHY</p>
                 <h1 id="pageTitle">Панель управления</h1>
             </div>
             <div class="topbar-right">
@@ -44,8 +44,8 @@
         <section class="view active" id="dashboardView">
             <div class="welcome-row">
                 <div>
-                    <h2>Автоматическая съёмка</h2>
-                    <p>Камера фиксирует движение, а система анализирует каждый сохранённый кадр.</p>
+                    <h2>Лови момент. Остальное сделает AI.</h2>
+                    <p>SportCaptureAI оценивает качество, композицию и кадрирование каждого спортивного снимка.</p>
                 </div>
                 <span class="mode-label">LIVE CAPTURE</span>
             </div>
@@ -53,7 +53,7 @@
             <div class="stats-grid">
                 <article class="stat-card"><span>Всего фотографий</span><strong id="statTotal">—</strong><small>Сохранено в базе</small></article>
                 <article class="stat-card"><span>Избранное</span><strong id="statFavorites">—</strong><small>Отмечено вручную</small></article>
-                <article class="stat-card"><span>Кандидаты в лучшие</span><strong id="statRecommended">—</strong><small>По текущему алгоритму</small></article>
+                <article class="stat-card"><span>Кандидаты в лучшие</span><strong id="statRecommended">—</strong><small>По расширенной модели отбора</small></article>
                 <article class="stat-card"><span>Средняя оценка</span><strong id="statAverage">—</strong><small>Из 100 баллов</small></article>
             </div>
 
@@ -171,10 +171,10 @@
             </div>
             <section class="panel analytics-note">
                 <p class="eyebrow">HOW IT WORKS</p>
-                <h3>Как формируется оценка</h3>
-                <p>Система объединяет техническую оценку фотографии, распознавание спортсмена и оценку кадрирования. Итоговая оценка является результатом текущей эвристической модели и требует дальнейшей проверки на реальных спортивных снимках.</p>
+                <h3>Как система выбирает сильный кадр</h3>
+                <p>Оценка объединяет резкость, экспозицию, контраст, видимость спортсмена, риск обрезки и композиционный баланс. Это объяснимая эвристическая модель: она помогает сортировать кадры, но не заменяет редакторское решение и пока не распознаёт динамику между соседними кадрами.</p>
                 <div class="score-legend">
-                    <div><span class="legend-dot green"></span><strong>Кандидат в лучшие</strong><small>Высокая оценка по текущим критериям</small></div>
+                    <div><span class="legend-dot green"></span><strong>Кандидат в лучшие</strong><small>Сильное сочетание качества, кадрирования и композиции</small></div>
                     <div><span class="legend-dot yellow"></span><strong>Требует проверки</strong><small>Алгоритм не может принять уверенное решение</small></div>
                     <div><span class="legend-dot gray"></span><strong>Не рекомендовано</strong><small>Низкая оценка по текущим критериям</small></div>
                 </div>
