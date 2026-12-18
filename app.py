@@ -8,6 +8,7 @@ from flask_wtf.csrf import CSRFProtect
 from werkzeug.security import generate_password_hash, check_password_hash
 
 from services.image_quality import analyze_image
+from services.photo_enhancer import enhance_photo
 from services.pose_analyzer import analyze_pose
 from services.scoring import calculate_final_score
 from services.database import (initialize_database, create_user, get_user_by_id, get_user_by_login,
@@ -295,6 +296,45 @@ def api_download_selected_photos():
     archive_name=datetime.now().strftime("sport_capture_photos_%Y%m%d_%H%M%S.zip")
     return send_file(memory_file,as_attachment=True,download_name=archive_name,mimetype="application/zip")
 
+
+
+@app.route("/api/photos/<filename>/enhance", methods=["POST"])
+@login_required
+def api_enhance_photo(filename):
+    if not valid_filename(filename) or not filename.lower().endswith((".jpg", ".jpeg")):
+        return jsonify({"success": False, "error": "Некорректное имя фотографии."}), 400
+    source = get_photo_path(filename, int(current_user.id))
+    if not source or not Path(source).is_file():
+        return jsonify({"success": False, "error": "Фотография не найдена."}), 404
+    root = user_photo_dir().resolve()
+    source_path = Path(source).resolve()
+    if source_path.parent != root:
+        return jsonify({"success": False, "error": "Путь к фотографии не прошёл проверку безопасности."}), 400
+    enhanced_name = Path(filename).stem + "_enhanced.jpg"
+    enhanced_path = (root / enhanced_name).resolve()
+    if enhanced_path.parent != root:
+        return jsonify({"success": False, "error": "Некорректный путь результата."}), 400
+    try:
+        enhance_photo(source_path, enhanced_path)
+        enhanced_url = url_for("enhanced_photo_file", filename=enhanced_name)
+        return jsonify({"success": True, "message": "Создана улучшенная копия. Оригинал не изменён.",
+                        "enhanced_url": enhanced_url, "download_url": enhanced_url + "?download=1"})
+    except Exception:
+        logging.exception("Photo enhancement failed: %s", filename)
+        return jsonify({"success": False, "error": "Не удалось улучшить фотографию."}), 500
+
+
+@app.route("/enhanced/<filename>")
+@login_required
+def enhanced_photo_file(filename):
+    if not valid_filename(filename) or not filename.endswith("_enhanced.jpg"):
+        abort(404)
+    root = user_photo_dir().resolve()
+    path = (root / filename).resolve()
+    if path.parent != root or not path.is_file():
+        abort(404)
+    return send_file(path, mimetype="image/jpeg", as_attachment=request.args.get("download") == "1",
+                     download_name=filename, conditional=True)
 
 @app.route("/api/statistics",methods=["GET"])
 @login_required
