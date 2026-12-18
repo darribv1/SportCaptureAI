@@ -83,10 +83,9 @@ async function startCamera() {
     });
     video.srcObject = stream;
     await video.play();
-    // Keep both front and rear camera previews in their natural, unmirrored orientation.
-    // Some mobile browsers mirror the selfie preview by default; force a normal display.
-    video.style.transform = "none";
-    video.style.webkitTransform = "none";
+    // Front-camera streams on some phones arrive mirrored. Flip the preview and
+    // the captured canvas independently so both appear in natural orientation.
+    video.classList.toggle("front-camera-preview", currentCamera === "user");
     video.style.objectFit = "contain";
     // Use the camera's native aspect ratio so portrait previews are not cropped.
     const videoWrap = video.closest(".video-wrap");
@@ -148,6 +147,7 @@ function stopCapture() {
     runtimeInterval = null;
     previousFrame = null;
     video.srcObject = null;
+    video.classList.remove("front-camera-preview");
     const videoWrap = video.closest(".video-wrap");
     if (videoWrap) videoWrap.style.aspectRatio = "";
     $("videoPlaceholder").hidden = false;
@@ -217,7 +217,12 @@ function makeSnapshot() {
     captureCanvas.height = video.videoHeight;
     const captureContext = captureCanvas.getContext("2d");
 
-    // Save exactly the unmirrored camera image. The preview is also unmirrored.
+    // Some devices provide a mirrored front-camera stream. Normalize the saved
+    // pixels as well; CSS transforms on the preview do not affect drawImage().
+    if (currentCamera === "user") {
+        captureContext.translate(captureCanvas.width, 0);
+        captureContext.scale(-1, 1);
+    }
     captureContext.drawImage(video, 0, 0, captureCanvas.width, captureCanvas.height);
     const image = captureCanvas.toDataURL("image/jpeg", 0.9);
 
