@@ -83,6 +83,11 @@ async function startCamera() {
     });
     video.srcObject = stream;
     await video.play();
+    // Keep both front and rear camera previews in their natural, unmirrored orientation.
+    // Some mobile browsers mirror the selfie preview by default; force a normal display.
+    video.style.transform = "none";
+    video.style.webkitTransform = "none";
+    video.style.objectFit = "contain";
     // Use the camera's native aspect ratio so portrait previews are not cropped.
     const videoWrap = video.closest(".video-wrap");
     if (videoWrap && video.videoWidth && video.videoHeight) {
@@ -212,10 +217,7 @@ function makeSnapshot() {
     captureCanvas.height = video.videoHeight;
     const captureContext = captureCanvas.getContext("2d");
 
-    if (currentCamera === "user") {
-        captureContext.translate(captureCanvas.width, 0);
-        captureContext.scale(-1, 1);
-    }
+    // Save exactly the unmirrored camera image. The preview is also unmirrored.
     captureContext.drawImage(video, 0, 0, captureCanvas.width, captureCanvas.height);
     const image = captureCanvas.toDataURL("image/jpeg", 0.9);
 
